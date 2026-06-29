@@ -1,0 +1,41 @@
+﻿# =============================================================================
+# Dockerfile.backend – FastAPI / LangGraph / ChromaDB
+# =============================================================================
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONPATH=/app
+WORKDIR /app
+
+# System deps (needed by chromadb / hnswlib)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python deps first (layer cache)
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
+
+# Pre-download embedding model weights at build time
+# (avoids cold-start download latency)
+RUN python -c "\
+from sentence_transformers import SentenceTransformer; \
+print('Downloading all-MiniLM-L6-v2 ...'); \
+SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2'); \
+print('Done.')"
+
+# Copy application source
+COPY . .
+
+# ChromaDB persistence dir
+RUN mkdir -p /data/chroma_db
+
+EXPOSE 8081
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8081/health || exit 1
+
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "1"]

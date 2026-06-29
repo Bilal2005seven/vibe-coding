@@ -1,0 +1,77 @@
+﻿version: "3.9"
+
+# =============================================================================
+# NexusAgent – Docker Compose
+#
+# Services:
+#   backend   → FastAPI   (port 8081)  – LangGraph + Gemini + ChromaDB
+#   frontend  → Streamlit (port 8080)  – Premium dark-mode dashboard
+#
+# Usage:
+#   docker compose up --build          # build + start all services
+#   docker compose up --build -d       # detached / background mode
+#   docker compose down                # stop and remove containers
+#   docker compose logs -f             # tail all logs
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # FastAPI Backend
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: nexusagent-backend
+    ports:
+      - "8081:8081"
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/app
+      - CHROMA_PERSIST_PATH=/data/chroma_db
+    volumes:
+      - chroma_data:/data/chroma_db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - nexus_net
+
+  # ---------------------------------------------------------------------------
+  # Streamlit Frontend
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: nexusagent-frontend
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/app
+      - BACKEND_URL=http://backend:8081
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - nexus_net
+
+# =============================================================================
+volumes:
+  chroma_data:
+    driver: local
+
+networks:
+  nexus_net:
+    driver: bridge

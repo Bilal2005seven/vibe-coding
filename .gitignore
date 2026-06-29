@@ -1,0 +1,28 @@
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Node / Frontend
+node_modules/
+/frontend/node_modules/
+/frontend/dist/
+.eslintcache
+.vite
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# ChromaDB local data
+chroma_db/
+/tmp/
+
+# Build artifacts
+*.egg-info/
+dist/
+build/
+*.log
